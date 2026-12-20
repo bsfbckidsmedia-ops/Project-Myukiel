@@ -1,0 +1,18 @@
+[Unit]
+Description=Angel Vision (Discord bot + VRChat tracker + dashboard)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/angel_vision
+# APP_MODE: vrc (tracker+dashboard only) | discord | all
+# Switch to "all" once DISCORD_TOKEN is set in .env
+Environment=APP_MODE=vrc
+ExecStart=/opt/angel_vision/venv/bin/python -u main.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

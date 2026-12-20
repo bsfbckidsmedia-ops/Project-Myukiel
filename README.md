@@ -21,12 +21,17 @@ Lightweight Python Discord bot — full Chen's Sword capability parity plus manu
 | `/unban` | ban perm + roster | Lift an active ban early (Discord + VRChat) |
 | `/blacklist-user` / `/unblacklist-user` / `/blacklist-list` | admin + roster | Manual Discord blacklist — blocks ALL commands permanently |
 | `/vrc-blacklist-add` / `/vrc-blacklist-remove` / `/vrc-blacklist-list` | admin + roster | Manual VRChat blacklist by name or `usr_` ID — badges in roster/find, warns on ban |
+| `/mal-group-add` / `-remove` / `-list` | admin + roster | Malicious VRChat group watchlist |
+| `/vrc-scan` | admin + roster | Scan a user for malicious group membership; `kick:true` bans from your groups |
+| `/vrc-instance-scan` | admin + roster | Scan everyone in your current VRChat instance; auto-flags malicious group members |
+| `/vrc-instance-users` | admin + roster | List everyone in your current instance + world/capacity/owner info |
 
 ## Stack
 
 - `discord.py` 2.7 + `app_commands` (slash commands)
 - SQLite (`angel_vision.db`) — members, analytics, authorized roster, settings, VRChat roster (multi-group), bans, blacklists
-- VRChat API — group roster sync (hourly, multi-group), TOTP auto-auth, group ban/unban
+- VRChat API — group roster sync (hourly, multi-group), TOTP auto-auth, group ban/unban, instance occupants/details, user/world lookups
+- OSC companion — UDP listener on `:9001` captures OSC messages (feed on dashboard); chatbox send to VRChat on `:9000` (enable OSC in VRChat settings → Action Menu → Options → OSC)
 - Google Gemini API — `/ask` chat
 
 ## Configuration (`.env`, never committed)
@@ -58,11 +63,28 @@ DB_FILE=angel_vision.db       # optional
 
 Or run directly: `python main.py [discord|vrc|all]` (or `APP_MODE` env var).
 
+The code is split for lightness: `main.py` holds all shared infra (DB, VRChat API,
+dashboard, OSC, Gemini). `discord_bot.py` (all slash commands + Discord client) is
+only imported in `discord`/`all` modes — `vrc` mode never loads discord.py
+(~100 MB lighter, faster startup).
+
+Chen's Sword remains a fully separate deployment (GCP VM / systemd) — Angel Vision does not launch or manage it.
+
 The VRChat-only mode serves a local dashboard (default `http://localhost:8377`,
 change with `DASHBOARD_PORT`; set `DASHBOARD_HOST=0.0.0.0` for LAN/Quest access)
 showing per-group rosters with live status, 🚫 blacklist and 🚩 bot-flag badges,
-manual flag/unflag buttons, suspect-name auto-flagging, blacklist totals, and
-active bans. JSON API at `/api/summary`.
+manual flag/unflag buttons, suspect-name auto-flagging, blacklist totals, active bans,
+instance-occupant viewer with world/capacity/owner metadata, malicious-group watchlist,
+user scanner, manual flag/blacklist forms, instance scanning, and a live OSC feed.
+JSON API at `/api/summary`.
+
+### OSC companion
+
+`python-osc` listener binds UDP `:9001` and records every incoming OSC message into
+the dashboard's **OSC feed** section (avatar params, tools, VRCX-style broadcasts).
+A **Send chatbox** form pushes `/chatbox/input` to VRChat on UDP `:9000` — requires
+OSC enabled in VRChat (Action Menu → Options → OSC → Enabled). Configure via
+`OSC_ENABLED`, `OSC_LISTEN_PORT`, `OSC_SEND_PORT` in `.env`.
 
 ### Quest 3 / mobile access
 
